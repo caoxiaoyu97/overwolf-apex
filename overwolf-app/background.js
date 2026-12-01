@@ -2,7 +2,12 @@
   'use strict';
 
   var APEX_GAME_ID = 21566;
-  var COLLECTOR_URL = 'http://127.0.0.1:8787';
+  var CONFIG = (typeof window !== 'undefined' && window.APEX_GEP_CONFIG) ? window.APEX_GEP_CONFIG : {};
+  var COLLECTOR_URL = typeof CONFIG.collectorUrl === 'string' ? CONFIG.collectorUrl : 'http://127.0.0.1:8787';
+  var CUSTOM_DATA_DIR = typeof CONFIG.dataDir === 'string'
+    ? CONFIG.dataDir.replace(/\\/g, '/').replace(/\/+$/, '')
+    : '';
+  var TRIGGER_UAC = CONFIG.triggerUac === true;
   var FLUSH_INTERVAL_MS = 2000;
   var FLUSH_BATCH_SIZE = 200;
   var MAX_QUEUE_SIZE = 50000;
@@ -40,6 +45,8 @@
   var snapshotTimer = null;
   var dropped = 0;
   var collectorEnabled = false;
+  var customDirUsable = CUSTOM_DATA_DIR !== '';
+  var chunkSeq = 0;
   var storagePath = '';
   var meta = {
     sessionId: sessionId,
@@ -103,9 +110,52 @@
     return true;
   }
 
+  function writeCustomFile(fileName, text) {
+    return new Promise(function (resolve) {
+      try {
+        if (!overwolf.io || typeof overwolf.io.writeFileContents !== 'function') {
+          resolve(false);
+          return;
+        }
+        var encoding = overwolf.io.enums && overwolf.io.enums.eEncoding
+          ? overwolf.io.enums.eEncoding.UTF8
+          : 'UTF8';
+        var filePath = CUSTOM_DATA_DIR + '/captures/' + sessionId + '/' + fileName;
+        overwolf.io.writeFileContents(filePath, text, encoding, TRIGGER_UAC, function (result) {
+          if (!result || !result.success) {
+            console.warn('[probe] custom write failed: ' + (result && result.error));
+          }
+          resolve(!!(result && result.success));
+        });
+      } catch (error) {
+        console.warn('[probe] custom write unavailable: ' + error);
+        resolve(false);
+      }
+    });
+  }
+
+  async function persistBatch(text) {
+    if (customDirUsable) {
+      chunkSeq += 1;
+      var name = 'chunk-' + String(chunkSeq).padStart(6, '0') + '.jsonl';
+      var written = await writeCustomFile(name, text);
+      if (written) return true;
+      customDirUsable = false;
+      console.warn('[probe] custom data dir disabled, falling back to appData');
+    }
+    return appendRaw(text);
+  }
+
   async function writeMetaOnce() {
+    var text = JSON.stringify(meta, null, 2);
+    if (customDirUsable) {
+      var written = await writeCustomFile('meta.json', text);
+      if (written) return;
+      customDirUsable = false;
+      console.warn('[probe] custom data dir disabled while writing meta');
+    }
     var space = overwolf.extensions.io.enums.StorageSpace.appData;
-    var result = await callIo('writeTextFile', [space, metaPath, JSON.stringify(meta, null, 2)]);
+    var result = await callIo('writeTextFile', [space, metaPath, text]);
     if (!result || !result.success) {
       console.warn('[probe] meta write failed: ' + (result && result.error));
     }
@@ -154,7 +204,7 @@
       return JSON.stringify(record);
     }).join('\n') + '\n';
     try {
-      var appended = await appendRaw(text);
+      var appended = await persistBatch(text);
       if (appended) {
         queue.splice(0, batch.length);
         mirrorToCollector(batch);
@@ -209,8 +259,11 @@
       callIo('getStoragePath', [space]).then(function (result) {
         if (result && result.success) {
           storagePath = result.path;
-          meta.storagePath = result.path;
-          console.log('[probe] data directory: ' + result.path + '\\captures\\' + sessionId);
+          var target = customDirUsable
+            ? CUSTOM_DATA_DIR + '/captures/' + sessionId
+            : result.path + '\\captures\\' + sessionId;
+          meta.storagePath = target;
+          console.log('[probe] data directory: ' + target);
         }
       });
     } catch (error) {

@@ -46,12 +46,18 @@ npm run e2e
 2. 打开开发者工具，在控制台找到 `data directory`，确认写入位置。
 3. 确认游戏内 Obituaries 已开启。
 4. 启动 Steam 版 Apex，正常进行对局。
-5. 对局结束后，到 `%APPDATA%\Overwolf\<extension-uid>\captures\<sessionId>\raw.jsonl` 取数据。
+5. 对局结束后，到 `config.js` 配置的目录取数据。默认是 `D:\ApexGEPData\captures\<sessionId>`。
 6. 回放。
 
 ```powershell
-npm run replay -- "$env:APPDATA\Overwolf\<extension-uid>\captures\<sessionId>\raw.jsonl"
+npm run replay -- "D:\ApexGEPData\captures\<sessionId>"
 ```
+
+回放命令同时支持单个 `.jsonl` 文件和包含 `chunk-*.jsonl` 的会话目录。
+
+数据目录在 `overwolf-app/config.js` 中修改。留空则使用 Overwolf appData，写入失败也会自动回退。
+
+OPK 双击安装后，应用文件会解压到 `%LOCALAPPDATA%\Overwolf\Extensions\<extension-uid>\<version>`。仓库里的 `overwolf-app` 源目录不参与运行，原 `.opk` 文件也可以保留在原地。
 
 如果需要同时镜像一份到仓库的 `captures/`，先启动接收器，再加载应用。接收器不可用不影响应用自身落盘。
 

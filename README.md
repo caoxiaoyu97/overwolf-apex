@@ -28,10 +28,10 @@
 
 - 已实现 Overwolf 后台探针 `overwolf-app/`，纯静态文件，可直接加载或打包为 OPK，不需要 npm 运行。探针请求全部 19 个 Feature，监听事件并每 5 秒保存完整快照。
 - 探针默认追加写入 Overwolf 应用数据目录；本机接收器只作为可选镜像，不启动也能采集。
-- 已实现本机接收器 `src/collector/server.ts`，按会话写入 `raw.jsonl` 与 `meta.json`。
+- 已实现本机接收器 `src/collector/server.ts`，按会话写入 `raw.jsonl` 与 `meta.json`，作为可选镜像。
 - 已实现解析、对局状态机、生涯/赛季/英雄/武器统计与累计值差值计算。
 - 已实现回放 CLI，可从原始 JSONL 重建对局报告。
-- 20 个自动化测试通过，端到端示例（接收器 → 原始文件 → 回放）可重复执行，`npm run opk` 可生成安装包。
+- 22 个自动化测试通过，端到端示例（接收器 → 原始文件 → 回放）可重复执行，`npm run opk` 可生成安装包。
 - 实机部分尚未验证，因为当前环境没有 Overwolf 与 Apex。
 
 ## 下一步

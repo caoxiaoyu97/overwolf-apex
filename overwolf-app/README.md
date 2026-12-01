@@ -1,20 +1,42 @@
 # Apex GEP Raw Probe
 
-这是一个可以直接安装到 Overwolf 的采集应用。它不显示界面、不做统计，只把 GEP 原始消息追加写入 Overwolf 的应用数据目录。
+这是一个可以直接安装到 Overwolf 的采集应用。它不显示界面、不做统计，只把 GEP 原始消息写到配置的数据目录。
 
 应用本身是纯静态 HTML/JS，没有构建步骤，不需要 npm 才能运行。npm 只用于离线回放和分析。
 
 ## 数据写到哪
 
+默认写入 `config.js` 中配置的目录：
+
 ```text
-%APPDATA%\Overwolf\<extension-uid>\captures\<sessionId>\
+D:\ApexGEPData\captures\<sessionId>\
   meta.json
-  raw.jsonl
+  chunk-000001.jsonl
+  chunk-000002.jsonl
+  ...
 ```
 
-应用启动后会在开发者工具控制台打印完整的数据目录。
+`config.js` 的 `dataDir` 留空时回退到 Overwolf 的 appData 目录。目标盘不可写或权限不足时也会自动回退，并在控制台提示。
 
-写入使用 `overwolf.extensions.io.writeTextFile` 的追加语义，每条记录写完立即排队落盘。
+每批记录写成一个 chunk 文件，避免 `overwolf.io.writeFileContents` 只能覆盖写的问题。回放时直接传会话目录。
+
+应用启动后会在开发者工具控制台打印实际数据目录。
+
+## 配置
+
+编辑 `config.js`：
+
+```js
+window.APEX_GEP_CONFIG = {
+  dataDir: 'D:/ApexGEPData',
+  triggerUac: false,
+  collectorUrl: 'http://127.0.0.1:8787',
+};
+```
+
+- `dataDir`：采集数据目录。留空使用 appData。
+- `triggerUac`：写目标目录权限不足时是否触发 UAC。默认关闭，避免弹窗。
+- `collectorUrl`：可选的本机镜像接收器。
 
 ## 安装方式
 
@@ -42,9 +64,19 @@ npm run opk
 
 OPK 的内容就是本目录的静态文件，`manifest.json` 位于压缩包根目录。
 
+### 双击 OPK 之后
+
+Overwolf 会把应用解压安装到自己的扩展目录，通常是：
+
+```text
+%LOCALAPPDATA%\Overwolf\Extensions\<extension-uid>\<version>\
+```
+
+原始的 `.opk` 文件和仓库里的 `overwolf-app` 源目录不会参与运行。升级时用新 OPK 覆盖安装，采集数据在独立的数据目录里，不随应用升级丢失。
+
 ## 两种采集模式
 
-默认模式只写本地文件，不需要任何后台进程。
+默认模式只写配置的数据目录，不需要任何后台进程。
 
 如果要同时把数据镜像到本机接收器，先启动：
 
@@ -59,15 +91,14 @@ npm run collector
 - 请求全部 19 个 Feature，注册失败会记录原始返回并最多重试 5 次。
 - 监听 `onNewEvents`、`onInfoUpdates2`、`onError`，全部原样入队。
 - 每 5 秒调用一次 `getInfo`，保存完整状态快照。
-- 每 2 秒或队列达到 200 条时追加写入。
+- 每 2 秒或队列达到 200 条时写入一个 chunk 文件。
 - 本地写入失败时保留队列并重试。队列上限 50000 条，超出后丢弃最旧记录并计数。
 - 控制台不输出玩家名等完整数据。
 
 ## 可调参数
 
-在 `background.js` 顶部：
+在 `config.js` 中调整数据目录与接收器，在 `background.js` 顶部调整：
 
-- `COLLECTOR_URL`：可选接收器地址。
 - `FLUSH_INTERVAL_MS`：写入间隔。
 - `FLUSH_BATCH_SIZE`：单批条数。
 - `SNAPSHOT_INTERVAL_MS`：快照间隔。
@@ -76,6 +107,6 @@ npm run collector
 ## 已知限制
 
 - 应用内写入依赖 `FileSystem` 权限，首次加载可能弹权限确认。
-- 应用数据目录由 Overwolf 分配，换机器或重装后路径可能变化。
+- 目标目录权限不足时默认静默回退到 appData，需要写 D 盘请确保该目录可写，或把 `triggerUac` 设为 true。
 - `localization` 是否真实存在尚未验证，注册失败属于预期情况之一。
 - 图标是占位图，正式使用前应替换。

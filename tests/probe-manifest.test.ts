@@ -21,9 +21,16 @@ test('探针清单包含 Apex 与后台页配置', async () => {
 test('探针使用应用内追加写入，不依赖构建步骤', async () => {
   const source = await fs.readFile(backgroundPath, 'utf8');
   assert.match(source, /writeTextFile/);
+  assert.match(source, /writeFileContents/);
   assert.match(source, /captures\//);
   assert.doesNotMatch(source, /require\(/);
   assert.doesNotMatch(source, /^import /m);
+});
+
+test('数据目录可配置到非系统盘', async () => {
+  const config = await fs.readFile('overwolf-app/config.js', 'utf8');
+  assert.match(config, /dataDir/);
+  assert.match(config, /[A-Za-z]:\//);
 });
 
 test('OPK 打包脚本存在', async () => {

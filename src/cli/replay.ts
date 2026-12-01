@@ -1,25 +1,23 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseRecord } from '../gep/envelope.ts';
 import { MatchTracker } from '../domain/match.ts';
 import { buildSessionReport } from '../stats/aggregate.ts';
+import { readSessionSource } from '../store/session-files.ts';
 import type { RawRecord } from '../gep/types.ts';
 
 const target = process.argv[2];
 if (!target) {
-  console.error('usage: node src/cli/replay.ts <raw.jsonl>');
+  console.error('usage: node src/cli/replay.ts <raw.jsonl | session-directory>');
   process.exit(2);
 }
 
 const absolute = path.resolve(target);
-const text = await fs.readFile(absolute, 'utf8');
+const source = await readSessionSource(absolute);
 const tracker = new MatchTracker();
 let lines = 0;
 let failed = 0;
 
-for (const line of text.split(/\r?\n/)) {
-  const trimmed = line.trim();
-  if (!trimmed) continue;
+for (const trimmed of source.lines) {
   lines += 1;
   try {
     const record = JSON.parse(trimmed) as RawRecord;
@@ -33,6 +31,7 @@ for (const line of text.split(/\r?\n/)) {
 const report = buildSessionReport(tracker);
 const output = {
   source: absolute,
+  files: source.files.map((file) => path.basename(file)),
   lines,
   failedLines: failed,
   ...report,

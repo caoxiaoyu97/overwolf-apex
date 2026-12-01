@@ -305,10 +305,14 @@ export class MatchTracker {
     }
 
     if (info.key === 'match_state' && info.category === 'game_info') {
-      const match = this.ensureMatch(at);
-      match.active = value === 'active';
-      if (value === 'active' && !match.startedAt) {
-        match.startedAt = at;
+      if (value === 'active') {
+        const match = this.ensureMatch(at);
+        match.active = true;
+        if (!match.startedAt) {
+          match.startedAt = at;
+        }
+      } else if (this.current) {
+        this.current.active = false;
       }
       return;
     }

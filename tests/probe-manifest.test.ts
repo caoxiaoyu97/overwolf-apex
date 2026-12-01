@@ -48,11 +48,12 @@ test('设置页使用原生目录选择并测试写入', async () => {
   assert.match(settings, /writeFileContents/);
   assert.match(settings, /apexGepDataDir/);
   assert.match(settings, /relaunch/);
+  assert.match(settings, /settings\.json/);
 });
 
 test('OPK 打包脚本存在', async () => {
   const script = await fs.readFile('scripts/package-opk.ps1', 'utf8');
-  assert.match(script, /CreateFromDirectory/);
+  assert.match(script, /CreateEntryFromFile/);
   assert.match(script, /\.opk/);
   assert.match(script, /settings\.html/);
 });

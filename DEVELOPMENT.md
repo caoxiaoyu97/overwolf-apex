@@ -55,7 +55,7 @@ npm run e2e
 npm run replay -- "D:\ApexGEPData\captures\<sessionId>"
 ```
 
-回放命令同时支持单个 `.jsonl` 文件和包含 `chunk-*.jsonl` 的会话目录。
+回放命令同时支持单个 `.jsonl` 文件、包含 `chunk-*.jsonl` 的会话目录，以及 `.jsonl.gz` 压缩文件。
 
 数据目录可以在首次启动时选择，也会保存在应用本地。也可以提前修改 `overwolf-app/config.js` 的 `dataDir` 作为默认值。写入失败会自动回退到 Overwolf appData。
 

@@ -12,6 +12,8 @@
 
 ## 2. 生成 OPK
 
+仓库的 `release/` 目录已经附带 `apex-gep-probe-0.2.0.opk`，可以直接双击安装，不需要先执行 npm。若要重新打包：
+
 ```powershell
 git clone https://github.com/caoxiaoyu97/overwolf-apex.git
 cd overwolf-apex
@@ -24,6 +26,12 @@ npm run opk
 
 ```text
 dist/apex-gep-probe-0.2.0.opk
+```
+
+校验发布包：
+
+```powershell
+Get-FileHash .\release\apex-gep-probe-0.2.0.opk -Algorithm SHA256
 ```
 
 ## 3. 安装并设置数据目录
@@ -59,6 +67,8 @@ D:\ApexGEPData\captures\<sessionId>\
 ```powershell
 npm run replay -- "D:\ApexGEPData\captures\<sessionId>" --summary
 ```
+
+回放支持单个 `.jsonl` 文件、会话目录和 `.jsonl.gz` 压缩文件。
 
 完整 JSON：
 

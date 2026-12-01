@@ -91,6 +91,7 @@ test('大厅信息不会生成幽灵对局', () => {
   const tracker = new MatchTracker();
   ingest(tracker, info('game_info', 'name', 'DemoPlayer'), 'onInfoUpdates2');
   ingest(tracker, info('game_info', 'phase', 'lobby'), 'onInfoUpdates2');
+  ingest(tracker, info('game_info', 'match_state', 'inactive'), 'onInfoUpdates2');
   ingest(tracker, info('player_stats', 'player_stats_career', '{"level":1}'), 'onInfoUpdates2');
   const matches = tracker.finish();
   assert.equal(matches.length, 0);

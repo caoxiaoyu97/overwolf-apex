@@ -4,6 +4,8 @@
 
 当前阶段：第一阶段「数据采集能力验证」。采集探针与离线解析管线已实现，等待实机采集。
 
+直接安装包：[release/apex-gep-probe-0.2.0.opk](release/apex-gep-probe-0.2.0.opk)
+
 ## 当前结论
 
 - Overwolf 官方 Apex GEP 文档页可用，Game ID 为 `21566`，文档列出 19 个 Game Feature。
@@ -32,7 +34,7 @@
 - 已实现本机接收器 `src/collector/server.ts`，按会话写入 `raw.jsonl` 与 `meta.json`，作为可选镜像。
 - 已实现解析、对局状态机、生涯/赛季/英雄/武器统计与累计值差值计算。
 - 已实现回放 CLI，可从原始 JSONL 重建对局报告。
-- 25 个自动化测试通过，端到端示例（接收器 → 原始文件 → 回放）可重复执行，`npm run opk` 可生成安装包。
+- 26 个自动化测试通过，端到端示例（接收器 → 原始文件 → 回放）可重复执行，`npm run opk` 可生成安装包。
 - 实机部分尚未验证，因为当前环境没有 Overwolf 与 Apex。
 
 ## 下一步

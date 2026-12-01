@@ -94,6 +94,49 @@
     }
   }
 
+  function isIoSuccess(result) {
+    return !!result && (result.success === true || result.status === 'success');
+  }
+
+  function ioEncoding() {
+    return overwolf.io.enums && overwolf.io.enums.eEncoding
+      ? overwolf.io.enums.eEncoding.UTF8
+      : 'UTF8';
+  }
+
+  async function loadPersistedSettings() {
+    if (savedConfigured) return;
+    try {
+      var space = overwolf.extensions.io.enums.StorageSpace.appData;
+      var pathResult = await callIo('getStoragePath', [space]);
+      if (!isIoSuccess(pathResult) || !pathResult.path) return;
+      var readResult = await new Promise(function (resolve) {
+        overwolf.io.readFileContents(pathResult.path + '/settings.json', ioEncoding(), function (result) {
+          resolve(result || {});
+        });
+      });
+      if (!isIoSuccess(readResult) || typeof readResult.content !== 'string') return;
+      var parsed = JSON.parse(readResult.content);
+      if (!parsed || parsed.configured !== true) return;
+      savedConfigured = true;
+      savedDir = typeof parsed.dataDir === 'string' ? parsed.dataDir : '';
+      CUSTOM_DATA_DIR = savedDir;
+      customDirUsable = CUSTOM_DATA_DIR !== '';
+    } catch (error) {
+      console.warn('[probe] settings fallback read failed: ' + error);
+    }
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, timeoutMs || 5000);
+    try {
+      return await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function callIo(method, args) {
     return new Promise(function (resolve) {
       var settled = false;
@@ -129,7 +172,7 @@
   async function appendRaw(text) {
     var space = overwolf.extensions.io.enums.StorageSpace.appData;
     var result = await callIo('writeTextFile', [space, rawPath, text]);
-    if (!result || !result.success) {
+    if (!isIoSuccess(result)) {
       console.warn('[probe] local append failed: ' + (result && result.error));
       return false;
     }
@@ -151,18 +194,16 @@
           resolve(false);
           return;
         }
-        var encoding = overwolf.io.enums && overwolf.io.enums.eEncoding
-          ? overwolf.io.enums.eEncoding.UTF8
-          : 'UTF8';
+        var encoding = ioEncoding();
         var filePath = CUSTOM_DATA_DIR + '/captures/' + sessionId + '/' + fileName;
         overwolf.io.writeFileContents(filePath, text, encoding, TRIGGER_UAC, function (result) {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          if (!result || !result.success) {
+          if (!isIoSuccess(result)) {
             console.warn('[probe] custom write failed: ' + (result && result.error));
           }
-          resolve(!!(result && result.success));
+          resolve(isIoSuccess(result));
         });
       } catch (error) {
         if (settled) return;
@@ -196,7 +237,7 @@
     }
     var space = overwolf.extensions.io.enums.StorageSpace.appData;
     var result = await callIo('writeTextFile', [space, metaPath, text]);
-    if (!result || !result.success) {
+    if (!isIoSuccess(result)) {
       console.warn('[probe] meta write failed: ' + (result && result.error));
     }
   }
@@ -224,11 +265,11 @@
   async function mirrorToCollector(batch) {
     if (!collectorEnabled) return;
     try {
-      var response = await fetch(COLLECTOR_URL + '/ingest', {
+      var response = await fetchWithTimeout(COLLECTOR_URL + '/ingest', {
         method: 'POST',
         headers: { 'content-type': 'application/x-ndjson' },
         body: JSON.stringify({ type: 'records', sessionId: sessionId, records: batch }) + '\n',
-      });
+      }, 5000);
       if (!response.ok) throw new Error('http ' + response.status);
     } catch (error) {
       collectorEnabled = false;
@@ -268,14 +309,14 @@
 
   async function probeCollector() {
     try {
-      var response = await fetch(COLLECTOR_URL + '/health');
+      var response = await fetchWithTimeout(COLLECTOR_URL + '/health', {}, 3000);
       collectorEnabled = response.ok;
       if (collectorEnabled) {
-        await fetch(COLLECTOR_URL + '/ingest', {
+        await fetchWithTimeout(COLLECTOR_URL + '/ingest', {
           method: 'POST',
           headers: { 'content-type': 'application/x-ndjson' },
           body: JSON.stringify({ type: 'hello', sessionId: sessionId, meta: meta }) + '\n',
-        });
+        }, 5000);
       }
     } catch (error) {
       collectorEnabled = false;
@@ -307,7 +348,7 @@
     try {
       var space = overwolf.extensions.io.enums.StorageSpace.appData;
       callIo('getStoragePath', [space]).then(function (result) {
-        if (result && result.success) {
+        if (isIoSuccess(result)) {
           storagePath = result.path;
           var target = customDirUsable
             ? CUSTOM_DATA_DIR + '/captures/' + sessionId
@@ -359,7 +400,8 @@
     snapshotTimer = null;
   }
 
-  function openSettingsWindow() {
+  function openSettingsWindow(attempt) {
+    var tries = attempt || 0;
     try {
       overwolf.windows.obtainDeclaredWindow('settings', function (result) {
         if (result && result.success && result.window) {
@@ -370,10 +412,13 @@
               console.warn('[probe] bringToFront unavailable: ' + error);
             }
           });
+        } else if (tries < 5) {
+          setTimeout(function () { openSettingsWindow(tries + 1); }, 1000);
         }
       });
     } catch (error) {
       console.warn('[probe] cannot open settings window: ' + error);
+      if (tries < 5) setTimeout(function () { openSettingsWindow(tries + 1); }, 1000);
     }
   }
 
@@ -423,6 +468,7 @@
 
   async function boot() {
     setMetaFromOverwolf();
+    await loadPersistedSettings();
     if (!savedConfigured && !CUSTOM_DATA_DIR) {
       openSettingsWindow();
     }

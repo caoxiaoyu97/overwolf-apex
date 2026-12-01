@@ -98,6 +98,48 @@
     });
   }
 
+  function writeSettingsFile(dir, callback) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      callback(false);
+    }, 10000);
+    try {
+      if (!overwolf.extensions || !overwolf.extensions.io || !overwolf.io) {
+        settled = true;
+        clearTimeout(timer);
+        callback(false);
+        return;
+      }
+      var space = overwolf.extensions.io.enums.StorageSpace.appData;
+      overwolf.extensions.io.getStoragePath(space, function (pathResult) {
+        if (!pathResult || !pathResult.success || !pathResult.path) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          callback(false);
+          return;
+        }
+        var encoding = overwolf.io.enums && overwolf.io.enums.eEncoding
+          ? overwolf.io.enums.eEncoding.UTF8
+          : 'UTF8';
+        var payload = JSON.stringify({ configured: true, dataDir: dir });
+        overwolf.io.writeFileContents(pathResult.path + '/settings.json', payload, encoding, false, function (result) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          callback(!!(result && (result.success || result.status === 'success')));
+        });
+      });
+    } catch (error) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      callback(false);
+    }
+  }
+
   function save(restart) {
     var dir = normalizeDir(input.value);
     var problem = dir ? validateDir(dir) : '';
@@ -112,14 +154,19 @@
       setStatus('保存失败：' + error, 'err');
       return;
     }
-    if (restart && overwolf.extensions && typeof overwolf.extensions.relaunch === 'function') {
-      setStatus('已保存，正在重启应用...', 'ok');
-      setTimeout(function () {
-        overwolf.extensions.relaunch();
-      }, 600);
-      return;
-    }
-    setStatus(dir ? '已保存：' + dir + '。请重启应用或重新加载扩展。' : '已设置为使用 Overwolf 默认目录。请重启应用。', 'ok');
+    writeSettingsFile(dir, function (backupOk) {
+      if (restart && overwolf.extensions && typeof overwolf.extensions.relaunch === 'function') {
+        setStatus('已保存，正在重启应用...', 'ok');
+        setTimeout(function () {
+          overwolf.extensions.relaunch();
+        }, 600);
+        return;
+      }
+      var message = dir
+        ? '已保存：' + dir + '。请重启应用或重新加载扩展。'
+        : '已设置为使用 Overwolf 默认目录。请重启应用。';
+      setStatus(message + (backupOk ? '' : '（备份设置文件失败，仅保存在应用本地）'), 'ok');
+    });
   }
 
   function useDefault() {
@@ -131,7 +178,9 @@
       setStatus('保存失败：' + error, 'err');
       return;
     }
-    setStatus('已设置为使用 Overwolf 默认目录。请重启应用。', 'ok');
+    writeSettingsFile('', function (backupOk) {
+      setStatus('已设置为使用 Overwolf 默认目录。请重启应用。' + (backupOk ? '' : '（备份设置文件失败，仅保存在应用本地）'), 'ok');
+    });
   }
 
   function closeWindow() {

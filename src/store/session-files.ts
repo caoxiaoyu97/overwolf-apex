@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 export interface SessionSource {
   files: string[];
@@ -11,7 +12,15 @@ function splitLines(text: string): string[] {
 }
 
 function isSessionFile(name: string): boolean {
-  return name === 'raw.jsonl' || /^chunk-\d+\.jsonl$/.test(name);
+  return name === 'raw.jsonl' || /^chunk-\d+\.jsonl(\.gz)?$/.test(name);
+}
+
+async function readText(file: string): Promise<string> {
+  const buffer = await fs.readFile(file);
+  if (file.endsWith('.gz')) {
+    return gunzipSync(buffer).toString('utf8');
+  }
+  return buffer.toString('utf8');
 }
 
 function compareFiles(left: string, right: string): number {
@@ -30,7 +39,7 @@ export async function readSessionSource(target: string): Promise<SessionSource> 
   const absolute = path.resolve(target);
   const stat = await fs.stat(absolute);
   if (stat.isFile()) {
-    return { files: [absolute], lines: splitLines(await fs.readFile(absolute, 'utf8')) };
+    return { files: [absolute], lines: splitLines(await readText(absolute)) };
   }
 
   const entries = await fs.readdir(absolute, { withFileTypes: true });
@@ -41,7 +50,7 @@ export async function readSessionSource(target: string): Promise<SessionSource> 
 
   const lines: string[] = [];
   for (const file of files) {
-    lines.push(...splitLines(await fs.readFile(file, 'utf8')));
+    lines.push(...splitLines(await readText(file)));
   }
   return { files, lines };
 }

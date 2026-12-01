@@ -43,12 +43,23 @@ if (Test-Path -LiteralPath $zipPath) {
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory(
-  $source,
-  $zipPath,
-  [IO.Compression.CompressionLevel]::Optimal,
-  $false
-)
+Add-Type -AssemblyName System.IO.Compression
+$archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+  $sourceRoot = (Resolve-Path -LiteralPath $source).Path
+  Get-ChildItem -LiteralPath $sourceRoot -Recurse -File | ForEach-Object {
+    $relative = $_.FullName.Substring($sourceRoot.Length + 1).Replace('\', '/')
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+      $archive,
+      $_.FullName,
+      $relative,
+      [IO.Compression.CompressionLevel]::Optimal
+    ) | Out-Null
+  }
+}
+finally {
+  $archive.Dispose()
+}
 
 if (Test-Path -LiteralPath $opkPath) {
   Remove-Item -LiteralPath $opkPath -Force

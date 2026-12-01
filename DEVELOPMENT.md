@@ -42,21 +42,36 @@ npm run e2e
 
 ## 真实采集流程
 
-1. 启动接收器。
+1. 直接用 Overwolf 加载 `overwolf-app`，或安装 `dist` 下的 `.opk`。应用本身不需要 npm，也没有构建步骤。
+2. 打开开发者工具，在控制台找到 `data directory`，确认写入位置。
+3. 确认游戏内 Obituaries 已开启。
+4. 启动 Steam 版 Apex，正常进行对局。
+5. 对局结束后，到 `%APPDATA%\Overwolf\<extension-uid>\captures\<sessionId>\raw.jsonl` 取数据。
+6. 回放。
+
+```powershell
+npm run replay -- "$env:APPDATA\Overwolf\<extension-uid>\captures\<sessionId>\raw.jsonl"
+```
+
+如果需要同时镜像一份到仓库的 `captures/`，先启动接收器，再加载应用。接收器不可用不影响应用自身落盘。
 
 ```powershell
 npm run collector
 ```
 
-2. 在 Overwolf 中加载 `overwolf-app` 目录为 unpacked 应用。加载前需要开发者白名单。
-3. 确认游戏内 Obituaries 已开启。
-4. 启动 Steam 版 Apex，正常进行对局。
-5. 对局结束后检查 `captures/<sessionId>/raw.jsonl` 与 `meta.json`。
-6. 回放。
+## 打包 OPK
 
 ```powershell
-npm run replay -- captures/<sessionId>/raw.jsonl
+npm run opk
 ```
+
+或直接执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package-opk.ps1
+```
+
+输出 `dist/apex-gep-probe-0.1.0.opk`。打包只是把 `overwolf-app` 的静态文件压缩并把扩展名改为 `.opk`，不编译、不安装依赖。
 
 ## 当前验证边界
 

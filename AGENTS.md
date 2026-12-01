@@ -34,7 +34,7 @@ npm run collector
 
 ## 目录职责
 
-- `overwolf-app/`：Overwolf 后台探针，只负责采集与转发。
+- `overwolf-app/`：Overwolf 后台探针，纯静态文件，直接加载或打包为 OPK，不需要构建。
 - `src/gep/`：GEP 消息解析。
 - `src/domain/`：对局状态机。
 - `src/stats/`：统计与累计值差值。
@@ -50,6 +50,7 @@ npm run collector
 - 新增或修改字段解析时，同时更新测试和 `docs/phase1/01-字段清单.md`。
 - 新增采集行为时，同时更新 `docs/phase1/02-测试计划.md` 和 `docs/phase1/04-数据留存与统计策略.md`。
 - 每次提交前运行 `npm test` 与 `npx tsc --noEmit`。
+- 修改探针后运行 `npm run opk`，确认 OPK 能生成且 `manifest.json` 位于压缩包根目录。
 - 不要把 `captures/`、`node_modules/`、日志文件提交到仓库。
 
 ## 新会话入口

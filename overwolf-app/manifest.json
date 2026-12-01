@@ -1,7 +1,7 @@
 {
   "manifest_version": "1",
   "type": "WebApp",
-  "permissions": ["GameInfo"],
+  "permissions": ["GameInfo", "FileSystem"],
   "meta": {
     "name": "Apex GEP Raw Probe",
     "version": "0.1.0",

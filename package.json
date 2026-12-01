@@ -14,6 +14,7 @@
     "fixture": "node scripts/make-demo.ts",
     "demo:send": "node scripts/send-demo.ts",
     "e2e": "node scripts/e2e-demo.ts",
+    "opk": "powershell -ExecutionPolicy Bypass -File scripts/package-opk.ps1",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

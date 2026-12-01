@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  var COLLECTOR_URL = 'http://127.0.0.1:8787';
   var APEX_GAME_ID = 21566;
+  var COLLECTOR_URL = 'http://127.0.0.1:8787';
   var FLUSH_INTERVAL_MS = 2000;
   var FLUSH_BATCH_SIZE = 200;
   var MAX_QUEUE_SIZE = 50000;
@@ -31,11 +31,16 @@
   ];
 
   var sessionId = makeSessionId();
+  var localDir = 'captures/' + sessionId;
+  var rawPath = localDir + '/raw.jsonl';
+  var metaPath = localDir + '/meta.json';
   var seq = 0;
   var queue = [];
   var flushing = false;
   var snapshotTimer = null;
   var dropped = 0;
+  var collectorEnabled = false;
+  var storagePath = '';
   var meta = {
     sessionId: sessionId,
     startedAt: new Date().toISOString(),
@@ -68,6 +73,44 @@
     }
   }
 
+  function callIo(method, args) {
+    return new Promise(function (resolve) {
+      try {
+        var api = overwolf.extensions.io;
+        var withCallback = args.concat(function (result) {
+          resolve(result || { success: false });
+        });
+        api[method].apply(api, withCallback);
+      } catch (error) {
+        resolve({ success: false, error: String(error) });
+      }
+    });
+  }
+
+  async function ensureDirs() {
+    var space = overwolf.extensions.io.enums.StorageSpace.appData;
+    await callIo('createDirectory', [space, 'captures']);
+    await callIo('createDirectory', [space, localDir]);
+  }
+
+  async function appendRaw(text) {
+    var space = overwolf.extensions.io.enums.StorageSpace.appData;
+    var result = await callIo('writeTextFile', [space, rawPath, text]);
+    if (!result || !result.success) {
+      console.warn('[probe] local append failed: ' + (result && result.error));
+      return false;
+    }
+    return true;
+  }
+
+  async function writeMetaOnce() {
+    var space = overwolf.extensions.io.enums.StorageSpace.appData;
+    var result = await callIo('writeTextFile', [space, metaPath, JSON.stringify(meta, null, 2)]);
+    if (!result || !result.success) {
+      console.warn('[probe] meta write failed: ' + (result && result.error));
+    }
+  }
+
   function push(source, feature, payload) {
     if (queue.length >= MAX_QUEUE_SIZE) {
       queue.shift();
@@ -88,21 +131,18 @@
     }
   }
 
-  function post(body) {
-    return fetch(COLLECTOR_URL + '/ingest', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-ndjson' },
-      body: JSON.stringify(body) + '\n',
-    });
-  }
-
-  async function sendHello(extraMeta) {
-    var merged = Object.assign({}, meta, extraMeta || {});
+  async function mirrorToCollector(batch) {
+    if (!collectorEnabled) return;
     try {
-      var response = await post({ type: 'hello', sessionId: sessionId, meta: merged });
-      return response.ok;
+      var response = await fetch(COLLECTOR_URL + '/ingest', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-ndjson' },
+        body: JSON.stringify({ type: 'records', sessionId: sessionId, records: batch }) + '\n',
+      });
+      if (!response.ok) throw new Error('http ' + response.status);
     } catch (error) {
-      return false;
+      collectorEnabled = false;
+      console.warn('[probe] collector mirror disabled: ' + error);
     }
   }
 
@@ -110,17 +150,36 @@
     if (flushing || queue.length === 0) return;
     flushing = true;
     var batch = queue.slice(0, FLUSH_BATCH_SIZE);
+    var text = batch.map(function (record) {
+      return JSON.stringify(record);
+    }).join('\n') + '\n';
     try {
-      var response = await post({ type: 'records', sessionId: sessionId, records: batch });
-      if (!response.ok) throw new Error('collector http ' + response.status);
-      queue.splice(0, batch.length);
-    } catch (error) {
-      console.warn('[probe] collector unavailable, keeping ' + queue.length + ' records: ' + error);
+      var appended = await appendRaw(text);
+      if (appended) {
+        queue.splice(0, batch.length);
+        mirrorToCollector(batch);
+      }
     } finally {
       flushing = false;
     }
     if (queue.length >= FLUSH_BATCH_SIZE) {
       setTimeout(flush, 500);
+    }
+  }
+
+  async function probeCollector() {
+    try {
+      var response = await fetch(COLLECTOR_URL + '/health');
+      collectorEnabled = response.ok;
+      if (collectorEnabled) {
+        await fetch(COLLECTOR_URL + '/ingest', {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-ndjson' },
+          body: JSON.stringify({ type: 'hello', sessionId: sessionId, meta: meta }) + '\n',
+        });
+      }
+    } catch (error) {
+      collectorEnabled = false;
     }
   }
 
@@ -145,6 +204,18 @@
     } catch (error) {
       console.warn('[probe] getSystemInformation unavailable: ' + error);
     }
+    try {
+      var space = overwolf.extensions.io.enums.StorageSpace.appData;
+      callIo('getStoragePath', [space]).then(function (result) {
+        if (result && result.success) {
+          storagePath = result.path;
+          meta.storagePath = result.path;
+          console.log('[probe] data directory: ' + result.path + '\\captures\\' + sessionId);
+        }
+      });
+    } catch (error) {
+      console.warn('[probe] getStoragePath unavailable: ' + error);
+    }
   }
 
   function registerFeatures() {
@@ -153,13 +224,9 @@
       attempts += 1;
       overwolf.games.events.setRequiredFeatures(FEATURES, function (result) {
         push('registration', 'setRequiredFeatures', result || { success: false });
-        if (result && result.success) {
-          return;
-        }
+        if (result && result.success) return;
         console.warn('[probe] setRequiredFeatures failed: ' + (result && result.error));
-        if (attempts < 5) {
-          setTimeout(attempt, 3000);
-        }
+        if (attempts < 5) setTimeout(attempt, 3000);
       });
     }
     attempt();
@@ -169,9 +236,7 @@
     if (snapshotTimer) return;
     snapshotTimer = setInterval(function () {
       overwolf.games.events.getInfo(function (result) {
-        if (result && result.success) {
-          push('getInfo', null, result);
-        }
+        if (result && result.success) push('getInfo', null, result);
       });
     }, SNAPSHOT_INTERVAL_MS);
   }
@@ -185,13 +250,10 @@
   function onGameStarted(info) {
     var gameInfo = info && (info.gameInfo || info);
     var gameId = gameInfo && (gameInfo.id || gameInfo.classId);
-    push('registration', 'gameLaunched', info || {});
-    if (gameId && Number(gameId) !== APEX_GAME_ID) {
-      return;
-    }
+    if (gameId && Number(gameId) !== APEX_GAME_ID) return;
     meta.apexVersion = gameInfo && gameInfo.version;
     meta.platform = gameInfo && gameInfo.platform;
-    sendHello({ apexDetectedAt: new Date().toISOString() });
+    push('registration', 'gameLaunched', info || {});
     registerFeatures();
     startSnapshots();
   }
@@ -208,30 +270,32 @@
     });
     overwolf.games.onGameLaunched.addListener(onGameStarted);
     overwolf.games.onGameInfoUpdated.addListener(function (info) {
-      push('registration', 'gameInfoUpdated', info || {});
       var gameInfo = info && info.gameInfo;
       if (!gameInfo || gameInfo.isRunning === false) {
         stopSnapshots();
+        push('registration', 'gameStopped', info || {});
         flush();
-        sendHello({ endedAt: new Date().toISOString() });
       }
     });
   }
 
-  function boot() {
+  async function boot() {
     setMetaFromOverwolf();
-    sendHello({ dropped: 0 });
+    await ensureDirs();
+    await writeMetaOnce();
     attachListeners();
+    probeCollector();
+    setInterval(probeCollector, 60000);
+    setInterval(function () {
+      meta.dropped = dropped;
+      flush();
+    }, FLUSH_INTERVAL_MS);
     overwolf.games.getRunningGameInfo2(function (result) {
       var gameInfo = result && result.gameInfo;
       if (gameInfo && Number(gameInfo.id || gameInfo.classId) === APEX_GAME_ID) {
         onGameStarted(result);
       }
     });
-    setInterval(function () {
-      meta.dropped = dropped;
-      flush();
-    }, FLUSH_INTERVAL_MS);
   }
 
   if (typeof overwolf === 'undefined') {

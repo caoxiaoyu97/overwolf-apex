@@ -7,6 +7,8 @@ build/
 data/
 captures/
 *.jsonl
+!fixtures/*.jsonl
+!fixtures/**/*.jsonl
 
 # 临时文件
 *.tmp

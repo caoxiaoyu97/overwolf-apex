@@ -1,0 +1,23 @@
+{
+  "name": "apex-gep-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Apex Legends GEP raw-first capture and analysis toolkit",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.ts\"",
+    "collector": "node src/cli/collector.ts",
+    "replay": "node src/cli/replay.ts",
+    "fixture": "node scripts/make-demo.ts",
+    "demo:send": "node scripts/send-demo.ts",
+    "e2e": "node scripts/e2e-demo.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

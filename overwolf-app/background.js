@@ -4,9 +4,11 @@
   var APEX_GAME_ID = 21566;
   var CONFIG = (typeof window !== 'undefined' && window.APEX_GEP_CONFIG) ? window.APEX_GEP_CONFIG : {};
   var COLLECTOR_URL = typeof CONFIG.collectorUrl === 'string' ? CONFIG.collectorUrl : 'http://127.0.0.1:8787';
-  var CONFIG_DATA_DIR = typeof CONFIG.dataDir === 'string'
-    ? CONFIG.dataDir.replace(/\\/g, '/').replace(/\/+$/, '')
-    : '';
+  var CONFIG_DATA_DIR = '';
+  if (typeof CONFIG.dataDir === 'string') {
+    CONFIG_DATA_DIR = CONFIG.dataDir.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (/^[A-Za-z]:$/.test(CONFIG_DATA_DIR)) CONFIG_DATA_DIR += '/';
+  }
   var savedConfigured = false;
   var savedDir = '';
   try {
@@ -94,13 +96,25 @@
 
   function callIo(method, args) {
     return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        resolve({ success: false, error: 'io timeout' });
+      }, 15000);
       try {
         var api = overwolf.extensions.io;
         var withCallback = args.concat(function (result) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
           resolve(result || { success: false });
         });
         api[method].apply(api, withCallback);
       } catch (error) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         resolve({ success: false, error: String(error) });
       }
     });
@@ -124,8 +138,16 @@
 
   function writeCustomFile(fileName, text) {
     return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        resolve(false);
+      }, 15000);
       try {
         if (!overwolf.io || typeof overwolf.io.writeFileContents !== 'function') {
+          settled = true;
+          clearTimeout(timer);
           resolve(false);
           return;
         }
@@ -134,12 +156,18 @@
           : 'UTF8';
         var filePath = CUSTOM_DATA_DIR + '/captures/' + sessionId + '/' + fileName;
         overwolf.io.writeFileContents(filePath, text, encoding, TRIGGER_UAC, function (result) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
           if (!result || !result.success) {
             console.warn('[probe] custom write failed: ' + (result && result.error));
           }
           resolve(!!(result && result.success));
         });
       } catch (error) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         console.warn('[probe] custom write unavailable: ' + error);
         resolve(false);
       }
@@ -174,7 +202,7 @@
   }
 
   function push(source, feature, payload) {
-    if (queue.length >= MAX_QUEUE_SIZE) {
+    if (queue.length >= MAX_QUEUE_SIZE && !flushing) {
       queue.shift();
       dropped += 1;
     }
@@ -260,6 +288,7 @@
         if (manifest && manifest.meta) {
           meta.manifestVersion = manifest.meta.version;
           meta.appName = manifest.meta.name;
+          if (manifest.meta.version) meta.appVersion = manifest.meta.version;
         }
       });
     } catch (error) {
@@ -285,6 +314,9 @@
             : result.path + '\\captures\\' + sessionId;
           meta.storagePath = target;
           console.log('[probe] data directory: ' + target);
+          if (customDirUsable) {
+            writeMetaOnce();
+          }
         }
       });
     } catch (error) {
@@ -294,12 +326,18 @@
 
   function registerFeatures() {
     var attempts = 0;
+    var requested = FEATURES.slice();
     function attempt() {
       attempts += 1;
-      overwolf.games.events.setRequiredFeatures(FEATURES, function (result) {
-        push('registration', 'setRequiredFeatures', result || { success: false });
+      overwolf.games.events.setRequiredFeatures(requested, function (result) {
+        push('registration', 'setRequiredFeatures', { requested: requested.slice(), result: result || { success: false } });
         if (result && result.success) return;
         console.warn('[probe] setRequiredFeatures failed: ' + (result && result.error));
+        if (requested.indexOf('localization') !== -1) {
+          requested = requested.filter(function (feature) { return feature !== 'localization'; });
+          setTimeout(attempt, 500);
+          return;
+        }
         if (attempts < 5) setTimeout(attempt, 3000);
       });
     }

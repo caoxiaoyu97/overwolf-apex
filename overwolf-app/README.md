@@ -125,6 +125,8 @@ npm run collector
 ## 已知限制
 
 - 应用内写入依赖 `FileSystem` 权限，首次加载可能弹权限确认。
+- 测试写入会在目标目录留下 `.apex-gep-write-test.txt`，可手动删除。
+- 如果目标目录中途不可写，当前会话会回退到 Overwolf appData，数据可能分成两个目录；按 sessionId 合并即可。
 - 目标目录权限不足时默认静默回退到 appData，需要写 D 盘请确保该目录可写，或把 `triggerUac` 设为 true。
 - `localization` 是否真实存在尚未验证，注册失败属于预期情况之一。
 - 图标是占位图，正式使用前应替换。

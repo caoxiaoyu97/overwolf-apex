@@ -47,6 +47,7 @@ test('设置页使用原生目录选择并测试写入', async () => {
   assert.match(settings, /openFolderPicker/);
   assert.match(settings, /writeFileContents/);
   assert.match(settings, /apexGepDataDir/);
+  assert.match(settings, /relaunch/);
 });
 
 test('OPK 打包脚本存在', async () => {

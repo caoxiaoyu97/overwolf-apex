@@ -99,7 +99,9 @@ function formatNumber(value: number | undefined, digits = 2): string {
 
 function formatDelta(delta: { fields: Record<string, number> } | undefined): string {
   if (!delta) return '无可对比样本';
-  const parts = Object.entries(delta.fields).map(([key, value]) => `${key} +${formatNumber(value)}`);
+  const parts = Object.entries(delta.fields)
+    .filter(([, value]) => value !== 0)
+    .map(([key, value]) => `${key} +${formatNumber(value)}`);
   return parts.length > 0 ? parts.join(', ') : '无变化';
 }
 

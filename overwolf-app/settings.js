@@ -11,7 +11,9 @@
   }
 
   function normalizeDir(value) {
-    return String(value || '').trim().replace(/\\/g, '/').replace(/\/+$/, '');
+    var text = String(value || '').trim().replace(/\\/g, '/').replace(/\/+$/, '');
+    if (/^[A-Za-z]:$/.test(text)) return text + '/';
+    return text;
   }
 
   function isAbsolutePath(value) {

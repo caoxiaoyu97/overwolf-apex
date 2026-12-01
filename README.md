@@ -20,6 +20,7 @@
 - [数据采集测试计划](docs/phase1/02-测试计划.md)
 - [能力结论与待决策事项](docs/phase1/03-能力结论与待决策.md)
 - [数据留存与统计策略](docs/phase1/04-数据留存与统计策略.md)
+- [会话交接](docs/phase1/05-会话交接.md)
 - [事件健康接口原始快照](docs/phase1/evidence/apex-21566-status-2026-12-01.json)
 - [开发与运行说明](DEVELOPMENT.md)
 

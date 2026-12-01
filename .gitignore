@@ -1,0 +1,23 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+
+# 本地采集数据（可能含玩家昵称、Origin/EA ID 等个人信息）
+data/
+captures/
+*.jsonl
+
+# 临时文件
+*.tmp
+*.log
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/launch.json
+!.vscode/settings.json

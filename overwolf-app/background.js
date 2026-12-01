@@ -4,9 +4,18 @@
   var APEX_GAME_ID = 21566;
   var CONFIG = (typeof window !== 'undefined' && window.APEX_GEP_CONFIG) ? window.APEX_GEP_CONFIG : {};
   var COLLECTOR_URL = typeof CONFIG.collectorUrl === 'string' ? CONFIG.collectorUrl : 'http://127.0.0.1:8787';
-  var CUSTOM_DATA_DIR = typeof CONFIG.dataDir === 'string'
+  var CONFIG_DATA_DIR = typeof CONFIG.dataDir === 'string'
     ? CONFIG.dataDir.replace(/\\/g, '/').replace(/\/+$/, '')
     : '';
+  var savedConfigured = false;
+  var savedDir = '';
+  try {
+    savedConfigured = localStorage.getItem('apexGepDataConfigured') === '1';
+    savedDir = localStorage.getItem('apexGepDataDir') || '';
+  } catch (error) {
+    savedConfigured = false;
+  }
+  var CUSTOM_DATA_DIR = savedConfigured ? savedDir : CONFIG_DATA_DIR;
   var TRIGGER_UAC = CONFIG.triggerUac === true;
   var FLUSH_INTERVAL_MS = 2000;
   var FLUSH_BATCH_SIZE = 200;
@@ -300,6 +309,18 @@
     snapshotTimer = null;
   }
 
+  function openSettingsWindow() {
+    try {
+      overwolf.windows.obtainDeclaredWindow('settings', function (result) {
+        if (result && result.success && result.window) {
+          overwolf.windows.restore(result.window.id, function () {});
+        }
+      });
+    } catch (error) {
+      console.warn('[probe] cannot open settings window: ' + error);
+    }
+  }
+
   function onGameStarted(info) {
     var gameInfo = info && (info.gameInfo || info);
     var gameId = gameInfo && (gameInfo.id || gameInfo.classId);
@@ -330,10 +351,21 @@
         flush();
       }
     });
+    try {
+      overwolf.settings.hotkeys.onPressed.addListener(function (info) {
+        var name = info && (info.name || info.id);
+        if (name === 'open_settings') openSettingsWindow();
+      });
+    } catch (error) {
+      console.warn('[probe] hotkey listener unavailable: ' + error);
+    }
   }
 
   async function boot() {
     setMetaFromOverwolf();
+    if (!savedConfigured && !CUSTOM_DATA_DIR) {
+      openSettingsWindow();
+    }
     await ensureDirs();
     await writeMetaOnce();
     attachListeners();

@@ -6,7 +6,11 @@
 
 ## 数据写到哪
 
-默认写入 `config.js` 中配置的目录：
+首次启动会打开设置窗口。点「选择目录」会调起 Windows 原生目录选择器，选好后可以先「测试写入」，再保存。保存的目录优先于 `config.js` 中的默认值，重启应用后生效。
+
+再次打开设置窗口的快捷键是 `Ctrl+Shift+F9`。
+
+数据目录示例：
 
 ```text
 D:\ApexGEPData\captures\<sessionId>\
@@ -16,7 +20,7 @@ D:\ApexGEPData\captures\<sessionId>\
   ...
 ```
 
-`config.js` 的 `dataDir` 留空时回退到 Overwolf 的 appData 目录。目标盘不可写或权限不足时也会自动回退，并在控制台提示。
+`config.js` 的 `dataDir` 可以留空。留空且没有保存过设置时，启动会提示选择目录。选择「使用 Overwolf 默认目录」则写入 appData。目标盘不可写或权限不足时也会自动回退，并在控制台提示。
 
 每批记录写成一个 chunk 文件，避免 `overwolf.io.writeFileContents` 只能覆盖写的问题。回放时直接传会话目录。
 
@@ -51,6 +55,8 @@ dataDir: 'E:/OverwolfApps/ApexData'
 ```
 
 不要把 `dataDir` 指向 Overwolf 的 `Extensions` 安装目录。应用升级会覆盖该目录，卸载也可能删除它。
+
+安装 OPK 后第一次启动就会打开目录设置窗口，所以不需要提前改 `config.js`。
 
 ### 开发加载
 

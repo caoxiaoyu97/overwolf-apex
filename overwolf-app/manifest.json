@@ -1,7 +1,7 @@
 {
   "manifest_version": "1",
   "type": "WebApp",
-  "permissions": ["GameInfo", "FileSystem"],
+  "permissions": ["GameInfo", "FileSystem", "Hotkeys"],
   "meta": {
     "name": "Apex GEP Raw Probe",
     "version": "0.1.0",
@@ -23,6 +23,22 @@
         "desktop_only": true,
         "native_window": true,
         "open_dev_tools": true
+      },
+      "settings": {
+        "file": "settings.html",
+        "desktop_only": true,
+        "native_window": true,
+        "resizable": true,
+        "width": 560,
+        "height": 420,
+        "open_dev_tools": true
+      }
+    },
+    "hotkeys": {
+      "open_settings": {
+        "title": "Apex GEP 数据目录设置",
+        "action-type": "custom",
+        "default": "Ctrl+Shift+F9"
       }
     },
     "game_events": [21566],

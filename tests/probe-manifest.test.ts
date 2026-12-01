@@ -15,7 +15,10 @@ test('探针清单包含 Apex 与后台页配置', async () => {
   assert.equal(manifest.data.start_window, 'background');
   assert.ok(manifest.permissions.includes('GameInfo'));
   assert.ok(manifest.permissions.includes('FileSystem'));
+  assert.ok(manifest.permissions.includes('Hotkeys'));
   assert.deepEqual(manifest.data.launch_events[0].event_data.game_ids, [21566]);
+  assert.equal(manifest.data.windows.settings.file, 'settings.html');
+  assert.equal(manifest.data.hotkeys.open_settings['action-type'], 'custom');
 });
 
 test('探针使用应用内追加写入，不依赖构建步骤', async () => {
@@ -31,6 +34,13 @@ test('数据目录可配置到非系统盘', async () => {
   const config = await fs.readFile('overwolf-app/config.js', 'utf8');
   assert.match(config, /dataDir/);
   assert.match(config, /[A-Za-z]:\//);
+});
+
+test('设置页使用原生目录选择并测试写入', async () => {
+  const settings = await fs.readFile('overwolf-app/settings.js', 'utf8');
+  assert.match(settings, /openFolderPicker/);
+  assert.match(settings, /writeFileContents/);
+  assert.match(settings, /apexGepDataDir/);
 });
 
 test('OPK 打包脚本存在', async () => {

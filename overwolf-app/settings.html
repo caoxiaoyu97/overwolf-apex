@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Apex GEP 数据目录</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+        background: #101418;
+        color: #e8edf2;
+      }
+      h1 { font-size: 18px; margin: 0 0 8px; }
+      p { font-size: 13px; line-height: 1.6; color: #9fb0c0; margin: 0 0 16px; }
+      label { display: block; font-size: 13px; margin-bottom: 6px; color: #c9d6e2; }
+      .row { display: flex; gap: 8px; }
+      input {
+        flex: 1;
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 1px solid #2c3a48;
+        background: #0b0f13;
+        color: #e8edf2;
+        font-size: 13px;
+      }
+      button {
+        padding: 8px 14px;
+        border-radius: 6px;
+        border: 1px solid #2c3a48;
+        background: #1a242e;
+        color: #e8edf2;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button.primary { background: #2d6cdf; border-color: #2d6cdf; }
+      .actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+      .status { margin-top: 14px; font-size: 12px; min-height: 32px; line-height: 1.5; }
+      .ok { color: #6fd18b; }
+      .err { color: #ef7d7d; }
+      .hint { font-size: 12px; color: #7f8fa0; margin-top: 10px; }
+    </style>
+  </head>
+  <body>
+    <h1>选择采集数据目录</h1>
+    <p>应用会在所选目录下创建 <code>captures/&lt;sessionId&gt;/</code>。建议选择独立数据盘，例如 <code>D:\ApexGEPData</code>，不要选 Overwolf 的安装目录。</p>
+    <label for="dataDir">数据目录</label>
+    <div class="row">
+      <input id="dataDir" type="text" placeholder="D:\ApexGEPData" />
+      <button id="choose">选择目录</button>
+    </div>
+    <div class="actions">
+      <button id="test">测试写入</button>
+      <button id="save" class="primary">保存</button>
+      <button id="default">使用 Overwolf 默认目录</button>
+      <button id="close">关闭</button>
+    </div>
+    <div id="status" class="status"></div>
+    <div class="hint">保存后需要重启应用或重新加载 Overwolf 扩展才能生效。快捷键 Ctrl+Shift+F9 可以重新打开本窗口。</div>
+    <script src="config.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>

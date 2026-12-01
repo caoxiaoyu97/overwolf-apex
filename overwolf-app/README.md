@@ -40,6 +40,18 @@ window.APEX_GEP_CONFIG = {
 
 ## 安装方式
 
+### 能不能把数据写在 OPK 所在目录？
+
+不能自动这样做。OPK 只是安装包，双击后 Overwolf 会把应用解压到 `%LOCALAPPDATA%\Overwolf\Extensions\<extension-uid>\<version>` 并从那里运行，原 OPK 所在目录在运行时不可见。
+
+如果希望数据和 OPK 放在一起，把 `config.js` 的 `dataDir` 显式写成那个目录的绝对路径，例如：
+
+```js
+dataDir: 'E:/OverwolfApps/ApexData'
+```
+
+不要把 `dataDir` 指向 Overwolf 的 `Extensions` 安装目录。应用升级会覆盖该目录，卸载也可能删除它。
+
 ### 开发加载
 
 1. Overwolf 账号加入开发者白名单。

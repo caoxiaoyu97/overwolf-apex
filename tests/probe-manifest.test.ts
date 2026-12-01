@@ -7,6 +7,12 @@ const backgroundPath = 'overwolf-app/background.js';
 
 test('探针清单包含 Apex 与后台页配置', async () => {
   const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8')) as Record<string, any>;
+  const pkg = JSON.parse(await fs.readFile('package.json', 'utf8')) as Record<string, any>;
+  assert.equal(manifest.meta.version, pkg.version);
+  assert.equal(manifest.meta.icon, 'assets/icon.png');
+  assert.equal(manifest.meta.icon_gray, 'assets/icon_gray.png');
+  assert.equal(manifest.meta.launcher_icon, 'assets/launcher.ico');
+  assert.equal(manifest.meta.dock_button_title, 'Apex GEP');
   assert.equal(manifest.type, 'WebApp');
   assert.deepEqual(manifest.data.game_events, [21566]);
   assert.equal(manifest.data.game_targeting.type, 'dedicated');
@@ -47,4 +53,5 @@ test('OPK 打包脚本存在', async () => {
   const script = await fs.readFile('scripts/package-opk.ps1', 'utf8');
   assert.match(script, /CreateFromDirectory/);
   assert.match(script, /\.opk/);
+  assert.match(script, /settings\.html/);
 });

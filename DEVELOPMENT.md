@@ -9,6 +9,7 @@
 npm install
 npm test
 npx tsc --noEmit
+npm run check
 ```
 
 ## 已实现组件
@@ -78,7 +79,7 @@ npm run opk
 powershell -ExecutionPolicy Bypass -File scripts/package-opk.ps1
 ```
 
-输出 `dist/apex-gep-probe-0.1.0.opk`。打包只是把 `overwolf-app` 的静态文件压缩并把扩展名改为 `.opk`，不编译、不安装依赖。
+输出 `dist/apex-gep-probe-0.2.0.opk`。打包只是把 `overwolf-app` 的静态文件压缩并把扩展名改为 `.opk`，不编译、不安装依赖。
 
 ## 当前验证边界
 

@@ -18,6 +18,19 @@
     return /^[A-Za-z]:\//.test(value) || /^\/\//.test(value);
   }
 
+  function validateDir(dir) {
+    if (!isAbsolutePath(dir)) {
+      return '请输入绝对路径，例如 D:/ApexGEPData。';
+    }
+    if (/\/Overwolf\/Extensions\//i.test(dir)) {
+      return '不要选择 Overwolf 的 Extensions 安装目录，升级会覆盖。';
+    }
+    if (/^[A-Za-z]:\/$/.test(dir)) {
+      return '请选择盘符下的子目录，不要直接写盘符根目录。';
+    }
+    return '';
+  }
+
   function currentSaved() {
     try {
       if (localStorage.getItem('apexGepDataConfigured') === '1') {
@@ -41,20 +54,30 @@
       setStatus('当前 Overwolf 版本不支持目录选择，请手动输入路径。', 'err');
       return;
     }
-    picker(initial, function (result) {
-      if (result && result.success && result.path) {
-        input.value = normalizeDir(result.path);
-        setStatus('已选择：' + input.value, 'ok');
-      } else if (result && result.error) {
-        setStatus('选择目录失败：' + result.error, 'err');
-      }
-    });
+    try {
+      picker(initial, function (result) {
+        if (result && (result.success || result.status === 'success') && result.path) {
+          input.value = normalizeDir(result.path);
+          setStatus('已选择：' + input.value, 'ok');
+        } else if (result && result.error) {
+          setStatus('选择目录失败：' + result.error, 'err');
+        }
+      });
+    } catch (error) {
+      setStatus('打开目录选择器失败：' + error, 'err');
+    }
   }
 
   function writeTest(callback) {
     var dir = normalizeDir(input.value);
-    if (!isAbsolutePath(dir)) {
-      setStatus('请输入绝对路径，例如 D:/ApexGEPData。', 'err');
+    var problem = validateDir(dir);
+    if (problem) {
+      setStatus(problem, 'err');
+      callback(false);
+      return;
+    }
+    if (!overwolf.io || typeof overwolf.io.writeFileContents !== 'function') {
+      setStatus('当前 Overwolf 版本不支持写入测试，请直接保存后重启验证。', 'err');
       callback(false);
       return;
     }
@@ -63,7 +86,7 @@
       : 'UTF8';
     var testPath = dir + '/.apex-gep-write-test.txt';
     overwolf.io.writeFileContents(testPath, 'write test ' + new Date().toISOString(), encoding, false, function (result) {
-      if (result && result.success) {
+      if (result && (result.success || result.status === 'success')) {
         setStatus('写入成功。测试文件：' + testPath, 'ok');
         callback(true);
       } else {
@@ -73,10 +96,11 @@
     });
   }
 
-  function save() {
+  function save(restart) {
     var dir = normalizeDir(input.value);
-    if (dir && !isAbsolutePath(dir)) {
-      setStatus('请输入绝对路径，例如 D:/ApexGEPData。', 'err');
+    var problem = dir ? validateDir(dir) : '';
+    if (problem) {
+      setStatus(problem, 'err');
       return;
     }
     try {
@@ -84,6 +108,13 @@
       localStorage.setItem('apexGepDataDir', dir);
     } catch (error) {
       setStatus('保存失败：' + error, 'err');
+      return;
+    }
+    if (restart && overwolf.extensions && typeof overwolf.extensions.relaunch === 'function') {
+      setStatus('已保存，正在重启应用...', 'ok');
+      setTimeout(function () {
+        overwolf.extensions.relaunch();
+      }, 600);
       return;
     }
     setStatus(dir ? '已保存：' + dir + '。请重启应用或重新加载扩展。' : '已设置为使用 Overwolf 默认目录。请重启应用。', 'ok');
@@ -113,7 +144,12 @@
   document.getElementById('test').addEventListener('click', function () {
     writeTest(function () {});
   });
-  document.getElementById('save').addEventListener('click', save);
+  document.getElementById('save').addEventListener('click', function () {
+    save(false);
+  });
+  document.getElementById('saveRestart').addEventListener('click', function () {
+    save(true);
+  });
   document.getElementById('default').addEventListener('click', useDefault);
   document.getElementById('close').addEventListener('click', closeWindow);
 

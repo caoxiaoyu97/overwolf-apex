@@ -107,16 +107,6 @@ async function readBody(request: http.IncomingMessage, limitBytes: number): Prom
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function parseLines(body: string): unknown[] {
-  const items: unknown[] = [];
-  for (const line of body.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    items.push(JSON.parse(trimmed));
-  }
-  return items;
-}
-
 export async function startCollector(options: CollectorOptions): Promise<CollectorHandle> {
   const rootDir = path.resolve(options.rootDir);
   const host = options.host ?? '127.0.0.1';
@@ -168,7 +158,16 @@ export async function startCollector(options: CollectorOptions): Promise<Collect
     const errors: string[] = [];
     try {
       const body = await readBody(request, 32 * 1024 * 1024);
-      const items = parseLines(body);
+      const items: unknown[] = [];
+      for (const line of body.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          items.push(JSON.parse(trimmed));
+        } catch (error) {
+          errors.push(`invalid json line: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
       for (const item of items) {
         try {
           const message = item as IncomingMessage;

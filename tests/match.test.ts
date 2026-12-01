@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRecord } from '../src/gep/envelope.ts';
 import { MatchTracker } from '../src/domain/match.ts';
+import { buildSessionReport } from '../src/stats/aggregate.ts';
 import type { RawRecord, RawSource } from '../src/gep/types.ts';
 
 let seq = 0;
@@ -115,4 +116,23 @@ test('先收到 match_state 再收到 match_id 时合并为同一对局', () => 
   const matches = tracker.finish();
   assert.equal(matches.length, 1);
   assert.equal(matches[0].matchId, 'match-4');
+});
+
+test('记录官方累计伤害、tabs、武器并按对局计算赛季增量', () => {
+  const tracker = new MatchTracker();
+  ingest(tracker, info('match_info', 'pseudo_match_id', 'match-5'), 'onInfoUpdates2');
+  ingest(tracker, info('me', 'totalDamageDealt', '120'), 'onInfoUpdates2');
+  ingest(tracker, info('match_info', 'tabs', JSON.stringify({ kills: 2, teams: 20, players: 57 })), 'onInfoUpdates2');
+  ingest(tracker, info('me', 'weapons', JSON.stringify({ weapon0: 'R-99', weapon1: 'Wingman' })), 'onInfoUpdates2');
+  ingest(tracker, info('player_stats', 'player_stats_br_ranked_latest', JSON.stringify({ season: 30, kills: 20, damage_dealt: 3000 })), 'onInfoUpdates2');
+  ingest(tracker, info('player_stats', 'player_stats_br_ranked_latest', JSON.stringify({ season: 30, kills: 23, damage_dealt: 4200 })), 'onInfoUpdates2');
+  ingest(tracker, event('match_end', null), 'onNewEvents');
+
+  const report = buildSessionReport(tracker);
+  const match = report.matches[0];
+  assert.equal(match.reportedDamageDealt, 120);
+  assert.equal(match.tabs?.kills, 2);
+  assert.equal(match.weapons?.weapon0, 'R-99');
+  assert.equal(match.rankedDelta?.fields.kills, 3);
+  assert.equal(match.rankedDelta?.fields.damage_dealt, 1200);
 });

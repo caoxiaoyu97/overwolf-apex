@@ -13,6 +13,19 @@ export function decodeJsonValue(value: unknown): unknown {
     return value;
   }
   const first = trimmed[0];
+  if (first === '"') {
+    try {
+      const once = JSON.parse(trimmed);
+      if (typeof once !== 'string') return value;
+      const nested = once.trim();
+      if (nested.startsWith('{') || nested.startsWith('[')) {
+        return JSON.parse(nested);
+      }
+      return once;
+    } catch {
+      return value;
+    }
+  }
   if (first !== '{' && first !== '[') {
     return value;
   }

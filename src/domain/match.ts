@@ -82,6 +82,10 @@ export interface MatchState {
   localName?: string;
   localLegend?: string;
   victory?: boolean;
+  reportedDamageDealt?: number;
+  tabs?: Record<string, string | number>;
+  weapons?: { weapon0?: string; weapon1?: string };
+  arenaScore?: { myTeam?: number; enemyTeam?: number };
   counters: MatchCounters;
   team: Map<string, TeamMember>;
   roster: Map<string, RosterMember>;
@@ -255,6 +259,48 @@ export class MatchTracker {
     if (info.key === 'victory') {
       const match = this.currentMatch();
       if (match) match.victory = asBool(value);
+      return;
+    }
+
+    if (info.key === 'totalDamageDealt' && info.category === 'me') {
+      const match = this.currentMatch();
+      if (match) {
+        match.reportedDamageDealt = asNumber(value) ?? asNumber(info.value);
+      }
+      return;
+    }
+
+    if (info.key === 'tabs') {
+      const object = decodedObject(value);
+      const match = this.currentMatch();
+      if (!match || !object) return;
+      const tabs: Record<string, string | number> = {};
+      for (const [key, raw] of Object.entries(object)) {
+        tabs[key] = asNumber(raw) ?? asString(raw) ?? String(raw);
+      }
+      match.tabs = tabs;
+      return;
+    }
+
+    if (info.key === 'weapons' && info.category === 'me') {
+      const object = decodedObject(value);
+      const match = this.currentMatch();
+      if (!match || !object) return;
+      match.weapons = {
+        weapon0: asString(object.weapon0),
+        weapon1: asString(object.weapon1),
+      };
+      return;
+    }
+
+    if (info.key === 'arena_score') {
+      const object = decodedObject(value);
+      const match = this.currentMatch();
+      if (!match || !object) return;
+      match.arenaScore = {
+        myTeam: asNumber(object.my_team),
+        enemyTeam: asNumber(object.enemy_team),
+      };
       return;
     }
 

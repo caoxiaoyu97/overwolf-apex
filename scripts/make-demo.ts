@@ -118,6 +118,8 @@ ev('damage', JSON.stringify({ targetName: 'EnemyTwo', damageAmount: '10.000000',
 ev('knockdown', null, 103);
 ev('kill', 2, 104);
 ev('assist', 1, 105);
+info('match_info', 'tabs', JSON.stringify({ kills: 2, assists: 1, teams: 20, players: 57, damage: 45 }), 105);
+info('me', 'totalDamageDealt', '45', 105);
 
 ev('kill_feed', JSON.stringify({
   local_player_name: 'DemoPlayer', attackerName: 'DemoPlayer', victimName: 'EnemyOne',

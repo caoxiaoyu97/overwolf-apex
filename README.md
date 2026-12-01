@@ -23,6 +23,7 @@
 - [会话交接](docs/phase1/05-会话交接.md)
 - [事件健康接口原始快照](docs/phase1/evidence/apex-21566-status-2026-12-01.json)
 - [开发与运行说明](DEVELOPMENT.md)
+- [使用说明](docs/USAGE.md)
 
 ## 当前进展
 
@@ -31,7 +32,7 @@
 - 已实现本机接收器 `src/collector/server.ts`，按会话写入 `raw.jsonl` 与 `meta.json`，作为可选镜像。
 - 已实现解析、对局状态机、生涯/赛季/英雄/武器统计与累计值差值计算。
 - 已实现回放 CLI，可从原始 JSONL 重建对局报告。
-- 23 个自动化测试通过，端到端示例（接收器 → 原始文件 → 回放）可重复执行，`npm run opk` 可生成安装包。
+- 25 个自动化测试通过，端到端示例（接收器 → 原始文件 → 回放）可重复执行，`npm run opk` 可生成安装包。
 - 实机部分尚未验证，因为当前环境没有 Overwolf 与 Apex。
 
 ## 下一步

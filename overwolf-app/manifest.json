@@ -4,10 +4,13 @@
   "permissions": ["GameInfo", "FileSystem", "Hotkeys"],
   "meta": {
     "name": "Apex GEP Raw Probe",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "minimum-overwolf-version": "0.220.0.1",
     "author": "caoxiaoyu97",
     "icon": "assets/icon.png",
+    "icon_gray": "assets/icon_gray.png",
+    "launcher_icon": "assets/launcher.ico",
+    "dock_button_title": "Apex GEP",
     "description": "Raw GEP capture probe for Apex Legends"
   },
   "data": {
@@ -26,7 +29,6 @@
       },
       "settings": {
         "file": "settings.html",
-        "desktop_only": true,
         "native_window": true,
         "resizable": true,
         "width": 560,

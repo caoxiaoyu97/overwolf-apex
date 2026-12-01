@@ -215,6 +215,11 @@ export interface MatchReport {
   mapName?: string;
   phase?: string;
   victory?: boolean;
+  teamState?: string;
+  reportedDamageDealt?: number;
+  tabs?: Record<string, string | number>;
+  weapons?: { weapon0?: string; weapon1?: string };
+  arenaScore?: { myTeam?: number; enemyTeam?: number };
   localName?: string;
   localLegend?: string;
   summary?: MatchState['summary'];
@@ -224,6 +229,8 @@ export interface MatchReport {
   killFeedCount: number;
   topDamageTargets: Array<{ name: string; damage: number }>;
   statSampleKeys: string[];
+  rankedDelta?: StatDelta;
+  unrankedDelta?: StatDelta;
   warnings: string[];
 }
 
@@ -238,6 +245,12 @@ export function buildMatchReport(match: MatchState): MatchReport {
     .sort((a, b) => b.damage - a.damage)
     .slice(0, 10);
 
+  const deltaFor = (key: string): StatDelta | undefined => {
+    const samples = match.statSamples.filter((sample) => sample.key === key);
+    if (samples.length < 2) return undefined;
+    return computeStatDelta(samples[0].parsed, samples[samples.length - 1].parsed);
+  };
+
   return {
     matchId: match.matchId,
     startedAt: match.startedAt,
@@ -248,6 +261,11 @@ export function buildMatchReport(match: MatchState): MatchReport {
     mapName: match.mapName,
     phase: match.phase,
     victory: match.victory,
+    teamState: match.teamState,
+    reportedDamageDealt: match.reportedDamageDealt,
+    tabs: match.tabs,
+    weapons: match.weapons,
+    arenaScore: match.arenaScore,
     localName: match.localName,
     localLegend: match.localLegend,
     summary: match.summary,
@@ -257,6 +275,8 @@ export function buildMatchReport(match: MatchState): MatchReport {
     killFeedCount: match.killFeed.length,
     topDamageTargets,
     statSampleKeys: [...new Set(match.statSamples.map((sample) => sample.key))],
+    rankedDelta: deltaFor('player_stats_br_ranked_latest'),
+    unrankedDelta: deltaFor('player_stats_br_unranked_latest'),
     warnings: [...match.warnings],
   };
 }

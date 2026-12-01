@@ -30,6 +30,7 @@ npm run fixture
 npm run replay -- fixtures/demo-session.raw.jsonl
 npm run e2e
 npm run collector
+npm run check
 ```
 
 ## 目录职责
@@ -51,8 +52,9 @@ npm run collector
 - 新增采集行为时，同时更新 `docs/phase1/02-测试计划.md` 和 `docs/phase1/04-数据留存与统计策略.md`。
 - 每次提交前运行 `npm test` 与 `npx tsc --noEmit`。
 - 修改探针后运行 `npm run opk`，确认 OPK 能生成且 `manifest.json` 位于压缩包根目录。
+- 修改应用后先提升 `overwolf-app/manifest.json` 的版本号，再打包，否则 Overwolf 不会覆盖安装。
 - 不要把 `captures/`、`node_modules/`、日志文件提交到仓库。
 
 ## 新会话入口
 
-先读 `docs/phase1/05-会话交接.md`，其中记录了当前状态、已验证内容、未验证风险和下一步操作。
+先读 `docs/phase1/05-会话交接.md`，其中记录了当前状态、已验证内容、未验证风险和下一步操作。实际使用步骤见 `docs/USAGE.md`。

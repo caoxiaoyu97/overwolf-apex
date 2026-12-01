@@ -6,7 +6,7 @@
 
 ## 数据写到哪
 
-首次启动会打开设置窗口。点「选择目录」会调起 Windows 原生目录选择器，选好后可以先「测试写入」，再保存。保存的目录优先于 `config.js` 中的默认值，重启应用后生效。
+首次启动会打开设置窗口。点「选择目录」会调起 Windows 原生目录选择器，选好后可以先「测试写入」，再点「保存并重启」。保存的目录优先于 `config.js` 中的默认值。
 
 再次打开设置窗口的快捷键是 `Ctrl+Shift+F9`。
 
@@ -78,7 +78,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package-opk.ps1
 npm run opk
 ```
 
-输出文件在 `dist/apex-gep-probe-0.1.0.opk`。双击可安装。未公开发布的应用仍需要开发者白名单。
+输出文件在 `dist/apex-gep-probe-0.2.0.opk`。双击可安装。未公开发布的应用仍需要开发者白名单。
 
 OPK 的内容就是本目录的静态文件，`manifest.json` 位于压缩包根目录。
 
@@ -109,7 +109,7 @@ npm run collector
 - 请求全部 19 个 Feature，注册失败会记录原始返回并最多重试 5 次。
 - 监听 `onNewEvents`、`onInfoUpdates2`、`onError`，全部原样入队。
 - 每 5 秒调用一次 `getInfo`，保存完整状态快照。
-- 每 2 秒或队列达到 200 条时写入一个 chunk 文件。
+- 每 10 秒或累计 1000 条写入一个 chunk 文件；`match_end` 和游戏退出时强制写入。崩溃最多丢最后约 10 秒数据。
 - 本地写入失败时保留队列并重试。队列上限 50000 条，超出后丢弃最旧记录并计数。
 - 控制台不输出玩家名等完整数据。
 

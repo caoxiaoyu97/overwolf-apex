@@ -11,6 +11,23 @@ if (-not (Test-Path -LiteralPath $source)) {
   throw "overwolf-app directory not found: $source"
 }
 
+Add-Type -AssemblyName System.Drawing
+foreach ($iconName in @('assets/icon.png', 'assets/icon_gray.png')) {
+  $iconPath = Join-Path $source $iconName
+  if (-not (Test-Path -LiteralPath $iconPath)) {
+    throw "icon not found: $iconPath"
+  }
+  $icon = [System.Drawing.Image]::FromFile($iconPath)
+  try {
+    if ($icon.Width -ne 256 -or $icon.Height -ne 256) {
+      throw "$iconName must be 256x256, got $($icon.Width)x$($icon.Height)"
+    }
+  }
+  finally {
+    $icon.Dispose()
+  }
+}
+
 $manifestPath = Join-Path $source 'manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $Version) {
@@ -40,9 +57,22 @@ Move-Item -LiteralPath $zipPath -Destination $opkPath
 
 $archive = [IO.Compression.ZipFile]::OpenRead($opkPath)
 try {
-  $names = $archive.Entries | ForEach-Object { $_.FullName }
-  if ($names -notcontains 'manifest.json') {
-    throw 'manifest.json is not at the archive root'
+  $names = $archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }
+  $required = @(
+    'manifest.json',
+    'background.html',
+    'background.js',
+    'config.js',
+    'settings.html',
+    'settings.js',
+    'assets/icon.png',
+    'assets/icon_gray.png',
+    'assets/launcher.ico'
+  )
+  foreach ($name in $required) {
+    if ($names -notcontains $name) {
+      throw "required file missing from OPK root: $name"
+    }
   }
 }
 finally {

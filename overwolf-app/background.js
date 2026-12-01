@@ -18,7 +18,8 @@
   var CUSTOM_DATA_DIR = savedConfigured ? savedDir : CONFIG_DATA_DIR;
   var TRIGGER_UAC = CONFIG.triggerUac === true;
   var FLUSH_INTERVAL_MS = 2000;
-  var FLUSH_BATCH_SIZE = 200;
+  var CHUNK_INTERVAL_MS = 10000;
+  var CHUNK_MAX_RECORDS = 1000;
   var MAX_QUEUE_SIZE = 50000;
   var SNAPSHOT_INTERVAL_MS = 5000;
 
@@ -56,11 +57,13 @@
   var collectorEnabled = false;
   var customDirUsable = CUSTOM_DATA_DIR !== '';
   var chunkSeq = 0;
+  var lastChunkAt = Date.now();
+  var forceRequested = false;
   var storagePath = '';
   var meta = {
     sessionId: sessionId,
     startedAt: new Date().toISOString(),
-    appVersion: '0.1.0',
+    appVersion: '0.2.0',
     userAgent: navigator.userAgent,
   };
 
@@ -185,7 +188,7 @@
       feature: feature || undefined,
       raw: toJson(payload),
     });
-    if (queue.length >= FLUSH_BATCH_SIZE) {
+    if (queue.length >= CHUNK_MAX_RECORDS) {
       flush();
     }
   }
@@ -205,10 +208,15 @@
     }
   }
 
-  async function flush() {
+  async function flush(force) {
+    if (force === true) forceRequested = true;
     if (flushing || queue.length === 0) return;
+    var due = forceRequested ||
+      queue.length >= CHUNK_MAX_RECORDS ||
+      (Date.now() - lastChunkAt) >= CHUNK_INTERVAL_MS;
+    if (!due) return;
     flushing = true;
-    var batch = queue.slice(0, FLUSH_BATCH_SIZE);
+    var batch = queue.slice(0, Math.min(queue.length, 5000));
     var text = batch.map(function (record) {
       return JSON.stringify(record);
     }).join('\n') + '\n';
@@ -216,13 +224,17 @@
       var appended = await persistBatch(text);
       if (appended) {
         queue.splice(0, batch.length);
+        lastChunkAt = Date.now();
+        forceRequested = false;
         mirrorToCollector(batch);
       }
     } finally {
       flushing = false;
     }
-    if (queue.length >= FLUSH_BATCH_SIZE) {
+    if (queue.length >= CHUNK_MAX_RECORDS) {
       setTimeout(flush, 500);
+    } else if (forceRequested && queue.length > 0) {
+      flush(true);
     }
   }
 
@@ -313,7 +325,13 @@
     try {
       overwolf.windows.obtainDeclaredWindow('settings', function (result) {
         if (result && result.success && result.window) {
-          overwolf.windows.restore(result.window.id, function () {});
+          overwolf.windows.restore(result.window.id, function () {
+            try {
+              overwolf.windows.bringToFront(result.window.id, true, function () {});
+            } catch (error) {
+              console.warn('[probe] bringToFront unavailable: ' + error);
+            }
+          });
         }
       });
     } catch (error) {
@@ -335,6 +353,10 @@
   function attachListeners() {
     overwolf.games.events.onNewEvents.addListener(function (payload) {
       push('onNewEvents', payload && payload.feature, payload);
+      var events = payload && payload.events;
+      if (Array.isArray(events) && events.some(function (event) { return event && event.name === 'match_end'; })) {
+        flush(true);
+      }
     });
     overwolf.games.events.onInfoUpdates2.addListener(function (payload) {
       push('onInfoUpdates2', payload && payload.feature, payload);
@@ -348,7 +370,7 @@
       if (!gameInfo || gameInfo.isRunning === false) {
         stopSnapshots();
         push('registration', 'gameStopped', info || {});
-        flush();
+        flush(true);
       }
     });
     try {
@@ -373,7 +395,7 @@
     setInterval(probeCollector, 60000);
     setInterval(function () {
       meta.dropped = dropped;
-      flush();
+      flush(false);
     }, FLUSH_INTERVAL_MS);
     overwolf.games.getRunningGameInfo2(function (result) {
       var gameInfo = result && result.gameInfo;

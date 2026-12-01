@@ -49,3 +49,7 @@ test('decodeJsonValue 只解析对象和数组', () => {
   assert.equal(decodeJsonValue('15'), '15');
   assert.equal(decodeJsonValue('not json'), 'not json');
 });
+
+test('decodeJsonValue 处理双层编码的 JSON 字符串', () => {
+  assert.deepEqual(decodeJsonValue('"{\\"a\\":1}"'), { a: 1 });
+});
